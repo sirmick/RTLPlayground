@@ -2149,8 +2149,8 @@ function esc(s) {
     })
 }
 
-function badge(txt, cls) {
-    return '<span class="badge' + (cls ? " " + cls : "") + '">' + esc(txt) + "</span>"
+function badge(txt, cls, tip) {
+    return '<span class="badge' + (cls ? " " + cls : "") + '"' + (tip ? ' title="' + esc(tip) + '"' : "") + ">" + esc(txt) + (tip ? " 🛈" : "") + "</span>"
 }
 
 function linkBadge(p) {
@@ -2902,6 +2902,11 @@ TABS.forEach(function(tb) {
 });
 $("burger").addEventListener("click", function() {
     $("nav").classList.toggle("open")
+});
+
+$("nav-overlay").addEventListener("click", function() {
+    $("nav").classList.remove("open");
+    $("burger").focus();
 });
 
 var IDLE_STOP_MS = 600000,
@@ -4650,16 +4655,18 @@ function buildLag() {
         ms.appendChild(h("option", { value: "static", text: t("lag_static") }));
         ms.appendChild(h("option", { value: "lacp", text: "LACP" }));
         mr.appendChild(ms);
+        mr.appendChild(h("span", { class: "small mono", id: "lgs" + g, style: "display:inline-blocck;margin-left:10px"}));
         card.appendChild(mr);
-        card.appendChild(h("p", { class: "small mono", id: "lgs" + g, style: "margin-bottom:10px" }));
-        var pr = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px" });
-        for (var p = 1; p <= S.n; p++) pr.appendChild(h("label", null, [
-            h("input", {
-                type: "checkbox",
-                id: "lg" + g + "p" + p
-            }), document.createTextNode(" " + p + " "),
-        ]));
+        var pr = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px", class: "small"});
+        pr.appendChild(h("span", { class: "mut", text: t("c_port") + ":" }));
+        for (var p = 1; p <= S.n; p++) {
+            pr.appendChild(h("label", null, [
+                h("input", {type: "checkbox",id: "lg" + g + "p" + p}), 
+                document.createTextNode(" " + p + " "),
+            ]))
+        };
         card.appendChild(pr);
+        
         var hr = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px", class: "small" });
         hr.appendChild(h("span", { class: "mut", text: t("lag_hash") }));
         HASHF.forEach(function(f) {

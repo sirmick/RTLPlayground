@@ -309,7 +309,7 @@ void stp_off(void) { STP_OP("off "); }
 void stp_prio_apply(void) { STP_OP("prio "); }
 void stp_lag_map(void) { }
 void stp_counters_clear(void) { STP_OP("clear "); }
-void stp_port_admin(uint8_t port, uint8_t on) { STP_OP("A%u %u ", port, on); }
+void stp_port_admin(uint8_t port) { STP_OP("A%u ", port); }
 void stp_port_mcheck(uint8_t port) { STP_OP("M%u ", port); }
 void stp_ent_restart(uint8_t e) { STP_OP("R%u ", e); stp_pflags[e] &= ~STP_PF_TRIPPED; }
 uint8_t stp_ent_id(uint8_t e) { return (stp_gone >> e & 1) ? 0 : e + 1; }
@@ -2916,26 +2916,33 @@ static void stps(void)
 	expect("set stp.port.3.p2p off", "ok\n");
 	expect("apply", "ok\n");
 	CHECK(stp_pflags[2] == (STP_PF_ENABLED | STP_PF_ADMEDGE | STP_PF_OPEREDGE | STP_PF_ROOTGUARD | STP_PF_FILTER)
-	      && stp_pcost[2] == 200000000 && stp_pprio[2] == 240 && stp_pp2p[2] == 2 && !strcmp(stp_ops, "A2 0 "),
-	      "stp.port.N: the entity's flags, cost, priority, p2p; an admin edge forwards at once");
+	      && stp_pcost[2] == 200000000 && stp_pprio[2] == 240 && stp_pp2p[2] == 2 && !strcmp(stp_ops, "A2 "),
+	      "stp.port.N: the entity's flags, cost, priority, p2p; a new edge starts it over");
 	stp_ops[0] = 0;
 	expect("set stp.port.3.edge off", "ok\n");
 	expect("set stp.port.3.guard bpdu", "ok\n");
 	expect("apply", "ok\n");
-	CHECK(stp_pflags[2] == (STP_PF_ENABLED | STP_PF_BPDUGUARD | STP_PF_FILTER) && !strcmp(stp_ops, "A2 1 "),
-	      "edge off drops the operational edge, listens first");
+	CHECK(stp_pflags[2] == (STP_PF_ENABLED | STP_PF_BPDUGUARD | STP_PF_FILTER) && !strcmp(stp_ops, "A2 "),
+	      "edge off drops the operational edge, starts over");
 	stp_pflags[2] |= STP_PF_TRIPPED | STP_PF_OPEREDGE;	/* runtime, as the tree sets them */
 	expect("set stp.port.3.p2p on", "ok\n");
 	expect("apply", "ok\n");
 	CHECK(stp_pflags[2] == (STP_PF_ENABLED | STP_PF_BPDUGUARD | STP_PF_FILTER | STP_PF_TRIPPED | STP_PF_OPEREDGE)
 	      && stp_pp2p[2] == 1, "the runtime bits stay");
 	stp_ops[0] = 0;
+	expect("set stp.port.3.guard root", "ok\n");
+	expect("apply", "ok\n");
+	CHECK(!(stp_pflags[2] & STP_PF_TRIPPED) && (stp_pflags[2] & STP_PF_ROOTGUARD) && !strcmp(stp_ops, "A2 "),
+	      "a new guard brings a tripped port back: untripped, starts over");
+	expect("set stp.port.3.guard bpdu", "ok\n");
+	expect("apply", "ok\n");
+	stp_ops[0] = 0;
 	expect("set stp.port.3.enabled off", "ok\n");
 	expect("apply", "ok\n");
 	expect("set stp.port.3.enabled on", "ok\n");
 	expect("apply", "ok\n");
-	CHECK(!strcmp(stp_ops, "A2 0 A2 1 ") && !(stp_pflags[2] & STP_PF_TRIPPED),
-	      "enabled off: forwarding; on: listening, the guard untripped");
+	CHECK(!strcmp(stp_ops, "A2 A2 ") && !(stp_pflags[2] & STP_PF_TRIPPED),
+	      "enabled off, then on: starts over each time, the guard untripped");
 	stp_ops[0] = 0;
 	expect("do stp.port.3.clear_guard", "ok\n");
 	CHECK(!stp_ops[0], "clear_guard, not tripped: nothing");
@@ -2953,7 +2960,7 @@ static void stps(void)
 	expect("set stp.lag.2.enabled off", "ok\n");
 	expect("set stp.lag.2.edge on", "ok\n");
 	expect("apply", "ok\n");
-	CHECK(!strcmp(stp_ops, "A11 0 ") && stp_pflags[4] == STP_PF_AUTOEDGE
+	CHECK(!strcmp(stp_ops, "A11 ") && stp_pflags[4] == STP_PF_AUTOEDGE
 	      && stp_pflags[STP_LAG_BASE + 1] == (STP_PF_ADMEDGE | STP_PF_OPEREDGE),
 	      "stp.lag.L is entity STP_LAG_BASE + L - 1; a LAG member's stp.port.N stored, no call");
 	stp_ops[0] = 0;

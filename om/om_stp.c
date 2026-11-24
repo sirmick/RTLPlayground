@@ -70,9 +70,9 @@ uint8_t om_do_stp_counters_clear(uint8_t idx) __banked
 
 /* r (running) and o (rollback) into entity e: its flags keep the runtime
  * bits. An edge that changes drops the operational edge (an admin edge is
- * one at once); enabled off and on clears a tripped guard. A running entity
- * whose enabled or edge changes starts over (stp_setup, before stp.port in
- * the apply order, used the old flags). */
+ * one at once); enabled off and on, or a new guard, clears a tripped guard.
+ * A running entity whose enabled, edge or guard changes starts over
+ * (stp_setup, before stp.port in the apply order, used the old flags). */
 static void ent_apply(void)
 {
 	f = stp_pflags[e] & (STP_PF_OPEREDGE | STP_PF_TRIPPED);
@@ -83,7 +83,7 @@ static void ent_apply(void)
 	}
 	if (r.enabled) {
 		f |= STP_PF_ENABLED;
-		if (!o.enabled)
+		if (!o.enabled || r.guard != o.guard)
 			f &= ~STP_PF_TRIPPED;
 	}
 	if (r.edge == E_STPEDGE_AUTO)
@@ -93,14 +93,11 @@ static void ent_apply(void)
 	stp_pcost[e] = r.cost;
 	stp_pprio[e] = r.priority;
 	stp_pp2p[e] = r.p2p;
-	if ((r.enabled == o.enabled && r.edge == o.edge) || !stp_enabled)
+	if ((r.enabled == o.enabled && r.edge == o.edge && r.guard == o.guard) || !stp_enabled)
 		return;
 	stp_lag_map();
-	f = r.enabled;			/* off or an admin edge: forwarding; else listen first */
-	if (r.edge == E_STPEDGE_ON)
-		f = 0;			/* (a bool argument would take a bit of IRAM) */
 	if (stp_ent_id(e))
-		stp_port_admin(e, f);
+		stp_port_admin(e);	/* stp_ent_reset(): listen, or forwarding as the flags say */
 }
 
 /* a port priority is a multiple of 16 */

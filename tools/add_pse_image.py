@@ -4,7 +4,7 @@
     tools/add_pse_image.py FIRMWARE.bin IMAGE0 IMAGE1 OUTPUT.bin
 
 For the MokerLink POE-2G040210GSM (machine POE_2G040210GSM), whose PoE
-controller needs an image uploaded at every boot (machine/POE_2G040210GSM_init.c).
+controller needs an image uploaded at every boot (machine/pcb/2M_PCB49_V1_1_init.c).
 IMAGE0 is loaded when the chip's register 0xe8 doesn't read 2, IMAGE1 when it
 does; pass '-' for one you don't have. The images are the PoE controller
 vendor's firmware and are not part of this repository: take them from your own
@@ -18,7 +18,7 @@ import struct
 import sys
 
 IMAGE_SIZE = 0x80000
-PSE_IMAGE_START = 0x34000  # machine/POE_2G040210GSM_init.c
+PSE_IMAGE_START = 0x34000  # machine/pcb/2M_PCB49_V1_1_init.c
 PSE_IMAGE_MAX = 0xC000
 
 

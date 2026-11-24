@@ -53,7 +53,7 @@ The PoE controller is an RTL8238B on a daughterboard (StandardPOE8-V1.0), with n
 of its own. It sits on the RTL8372's I²C bus 0 (SDA `GPIO47`, SCL `GPIO46`) at `0x20` and `0x21`.
 It does nothing until an image is uploaded to it, which the stock firmware does at every boot.
 
-`machine/POE_2G040210GSM_init.c` repeats the stock firmware's start-up sequence at boot (the steps
+`machine/pcb/2M_PCB49_V1_1_init.c` repeats the stock firmware's start-up sequence at boot (the steps
 are listed at the top of the file). The image is the PoE controller vendor's firmware, so it isn't
 in this repository. To use PoE, take the images from your own switch's stock flash backup and add
 them to a built firmware image:
@@ -115,7 +115,7 @@ marked "S". The pads were found by routing them to a lit source one by one:
 
 - Green lights for a 2.5G or 10G link, amber for 1G and below, both blinking on activity. The SFP
   LEDs show any link and activity.
-- Pads 0-7 are disabled at reset, so `POE_2G040210GSM_init.c` enables pad 6.
+- Pads 0-7 are disabled at reset, so `2M_PCB49_V1_1_init.c` enables pad 6.
 - The "S" LED is the chip's LED 28 output. It lights steadily; setting the system LED state to
   blink or off made no difference, so the reset button's blink feedback doesn't show.
 

@@ -12,7 +12,7 @@ switch's /cli. Python's standard library only.
   rtlpg_client.py --host H [--password P] mib N          port N's counters, by name
 
 The codec reads the schema with tools/om_gen.py (its IDs from the registry)
-and the board from machine/<M>.c (port numbers, SFP ports): a port mask is
+and the board from its PCB source (machine/machines.json: port numbers, SFP ports): a port mask is
 logical ports inside, front-panel numbers outside. The default board is the
 8x: nine ports, the ninth an SFP, RTL8373.
 
@@ -35,6 +35,7 @@ index's raw 64-bit word, state.port.N.mib.K): a word holding two 32-bit
 counters gives two lines, the high half's name first.
 """
 import argparse
+import json
 import os
 import re
 import struct
@@ -61,6 +62,20 @@ def crc16(data, c=0):
     return c
 
 
+def machines():
+    """machine/machines.json: {machine: its PCB source}"""
+    with open(os.path.join(ROOT, "machine", "machines.json")) as f:
+        return {e["machine"]: os.path.join(ROOT, "machine", "pcb", e["pcb"] + ".c")
+                for e in json.load(f)}
+
+
+def machine_source(m):
+    try:
+        return machines()[m]
+    except KeyError:
+        raise SystemExit(f"{m}: no such machine in machine/machines.json")
+
+
 class Board:
     """A machine's ports: log_to_phys, phys_to_log, is_sfp, chip, n_10g."""
 
@@ -76,8 +91,7 @@ class Board:
             self._read(machine)
 
     def _read(self, m):
-        c = open(os.path.join(ROOT, "machine", m + ".c")).read()
-        h = open(os.path.join(ROOT, "machine", m + ".h")).read()
+        c = h = open(machine_source(m)).read()	# the PCB source has it all
         arr = lambda n: [int(x, 0) for x in re.search(r"\.%s\s*=\s*\{([^}]*)\}" % n, c)[1].split(",") if x.strip()]
         self.l2p, self.p2l = arr("log_to_phys_port"), arr("phys_to_log_port")
         self.sfp = arr("is_sfp")
@@ -685,7 +699,7 @@ def mib_named(sch, text):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--machine", help="machine/<M>.c for the ports (default: the 8x)")
+    ap.add_argument("--machine", help="a machine of machine/machines.json, for the ports (default: the 8x)")
     ap.add_argument("--schema", action="append", help="schema directories (default: schema/)")
     ap.add_argument("--host")
     ap.add_argument("--password", default="1234")

@@ -561,8 +561,8 @@ def machine_of(args):
     if args.machine:
         return args.machine
     name = os.path.basename(args.image or "")
-    ms = [m[:-2] for m in os.listdir(os.path.join(HERE, "..", "machine"))
-          if m.endswith(".c") and not m.endswith("_init.c") and "-" + m[:-2] + "-" in "-" + name]
+    with open(os.path.join(HERE, "..", "machine", "machines.json")) as f:
+        ms = [e["machine"] for e in json.load(f) if "-" + e["machine"] + "-" in "-" + name]
     if len(ms) != 1:
         raise Failure(f"{name}: can't tell the board from the image's name; "
                       "give --machine", 1)
@@ -1006,7 +1006,7 @@ def parse_args(argv):
                              "already updated; give the host as the only "
                              "positional")
     parser.add_argument("--machine",
-                        help="the board, machine/<M>.c (default: from the "
+                        help="the board, a machine of machine/machines.json (default: from the "
                              "image's name)")
     parser.add_argument("--schema", action="append",
                         help="the new firmware's schema directories "

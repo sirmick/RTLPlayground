@@ -80,7 +80,7 @@ __xdata uint16_t short_parsed;
 #define POSTBODY_TIMEOUT (5 * SYS_TICK_HZ)
 #define UPLOAD_TIMEOUT (30 * SYS_TICK_HZ)	/* an upload's body, from segment to segment */
 __xdata uint8_t postbody_endpoint;
-__xdata struct timer postbody_timer;
+static __xdata struct timer postbody_timer;
 
 __xdata char passwd[21] = "1234";	/* web.password (om_svc.c) */
 // Up to four logins at once, see sessions.c
