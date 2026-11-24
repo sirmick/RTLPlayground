@@ -600,4 +600,8 @@ machine_check: $(SDCC) $(MACHINE_REGISTRY)
 	done
 	@rm -rf $(BUILDDIR)/tmp
 
+# The board headers machine/<MACHINE>.h are gone (machine/machines.json):
+# a build directory's old .d files that still name one must not stop a build
+machine/%.h: ;
+
 -include $(DEPS)
