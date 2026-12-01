@@ -418,8 +418,12 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 uint8_t port_is_10g(uint8_t port) __banked
 {
 	__xdata int8_t sds = port_to_sds(port);
-	return sds >= 0 && machine.sds_settings[sds].usage == SDS_EPHY
-	       && get_phy_max_speed(machine.sds_settings[sds].sds_settings_t.ephy.type) == PHY_SPEED_10G;
+
+	if (sds < 0 || machine.sds_settings[sds].usage != SDS_EPHY)
+		return 0;
+	if (get_phy_max_speed(machine.sds_settings[sds].sds_settings_t.ephy.type) != PHY_SPEED_10G)
+		return 0;
+	return 1;
 }
 
 

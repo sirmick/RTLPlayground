@@ -95,19 +95,27 @@ typedef char sfp_ddm_words[offsetof(struct st_sfp, ddm_laser) == offsetof(struct
 
 /* A slot is a SerDes (machine.sds_settings), 0 or 1; state.sfp.N and the
  * console's "Slot: N" count the board's cages from 1 in front panel order */
+/* (if chains: a boolean expression costs a bit of internal RAM) */
 static uint8_t sfp_first(void)		/* the slot of the cage further left */
 {
-	return is_slot_sfp(1) && (!is_slot_sfp(0)
-		|| machine.log_to_phys_port[MAC_SDS1] < machine.log_to_phys_port[MAC_SDS0]);
+	if (!is_slot_sfp(1))
+		return 0;
+	if (!is_slot_sfp(0))
+		return 1;
+	if (machine.log_to_phys_port[MAC_SDS1] < machine.log_to_phys_port[MAC_SDS0])
+		return 1;
+	return 0;
 }
 
 static uint8_t sfp_slot(uint8_t idx)	/* the idx-th cage's slot, 0xff: none */
 {
 	si = sfp_first();
-	if (!is_slot_sfp(si) || idx > 1)
+	if (idx > 1)
 		return 0xff;
 	if (idx)
-		si = is_slot_sfp(!si) ? !si : 0xff;
+		si ^= 1;
+	if (!is_slot_sfp(si))
+		return 0xff;
 	return si;
 }
 
@@ -225,7 +233,7 @@ static void sfp_say(__code const char *what)	/* "<MODULE INSERTED>  Slot: N" */
 {
 	print_string(what);
 	print_string("  Slot: ");
-	write_char('1' + (sfp != sfp_first()));
+	write_char(sfp == sfp_first() ? '1' : '2');
 	write_char('\n');
 }
 
