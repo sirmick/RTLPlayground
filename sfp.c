@@ -367,6 +367,8 @@ uint8_t sfp_pins(uint8_t slot) __banked
 		sds_pcs_config(sfp, SDS_OFF, false);
 	}
 
+	if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_los == GPIO_NA)
+		return 0;		/* no LOS pin on this board (state.sfp.N.los none) */
 	pm <<= 1;
 	if (!gpio_pin_test(machine.sds_settings[sfp].sds_settings_t.sfp.pin_los)) {
 		if (sfp_pins_last & pm) { // 0x2 0x08
