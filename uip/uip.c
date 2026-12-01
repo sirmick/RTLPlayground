@@ -720,13 +720,13 @@ process_tcp_options(__xdata struct uip_conn *conn)
     if(opt == TCP_OPT_MSS && len == TCP_OPT_MSS_LEN) {
       mss = ((u16_t)uip_buf[UIP_LLH_LEN + UIP_IPTCPH_LEN + pos + 2] << 8) |
 	(u16_t)uip_buf[UIP_LLH_LEN + UIP_IPTCPH_LEN + pos + 3];
-      /* Clamp to our maximum, and treat an advertised MSS of 0 as that
-	 maximum: uip_send clamps uip_slen to conn->mss, so a 0 would leave a
+      /* Clamp to our maximum. An MSS of 0 is ignored and the default kept:
+	 uip_send clamps uip_slen to conn->mss, so a 0 would leave a
 	 connection that can never send and holds its slot until the
-	 application times out. (uip_init does not default mss, and the passive
-	 open does not set it, so there is no safe prior value to keep.) */
-      conn->initialmss = conn->mss =
-	(mss == 0 || mss > UIP_TCP_MSS) ? UIP_TCP_MSS : mss;
+	 application times out. */
+      if(mss != 0) {
+	conn->initialmss = conn->mss = mss > UIP_TCP_MSS ? UIP_TCP_MSS : mss;
+      }
       /* Stop processing options. */
       return;
     }
@@ -953,7 +953,8 @@ uip_process(u8_t flag) __banked
      the packet has been padded and we set uip_len to the correct
      value.. */
 
-  if((BUF->len[0] << 8) + BUF->len[1] <= uip_len) {
+  if(uip_len >= UIP_LLH_LEN &&
+     (BUF->len[0] << 8) + BUF->len[1] <= uip_len - UIP_LLH_LEN) {
     uip_len = (BUF->len[0] << 8) + BUF->len[1];
 #if UIP_CONF_IPV6
     uip_len += 40; /* The length reported in the IPv6 header is the
@@ -1184,6 +1185,11 @@ uip_process(u8_t flag) __banked
      UDP/IP headers, but let the UDP application do all the hard
      work. If the application sets uip_slen, it has a packet to
      send. */
+  if(uip_len < UIP_IPUDPH_LEN) {
+    UIP_STAT(++uip_stat.udp.drop);
+    UIP_LOG("udp: too short.");
+    goto drop;
+  }
 #if UIP_UDP_CHECKSUMS
   uip_len = uip_len - UIP_IPUDPH_LEN;
   uip_appdata = &uip_buf[UIP_LLH_LEN + UIP_IPUDPH_LEN];
@@ -1427,8 +1433,11 @@ uip_process(u8_t flag) __banked
   uip_connr->rcv_nxt[0] = BUF->seqno[0];
   uip_add_rcv_nxt(1);
 
+  /* Default the MSS, as uip_connect does for an active open: a SYN without
+     a usable MSS option would otherwise leave a stale or zero MSS. */
+  uip_connr->initialmss = uip_connr->mss = UIP_TCP_MSS;
   process_tcp_options(uip_connr);
-  
+
   /* Our response will be a SYNACK. */
 #if UIP_ACTIVE_OPEN
  tcp_send_synack:

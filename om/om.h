@@ -116,8 +116,11 @@ extern __xdata uint8_t om_val[], om_fid;
 /* Every user port: VLAN 1's default members */
 #define OM_PORTS_USER	(OM_ISOLATE_DEFAULT & ~0x200)
 
-/* a 10G-capable port (machine.n_10g: logical 3, and 8 with two) */
-#define OM_TEN_G(l)	(((l) == 3 && machine.n_10g) || ((l) == 8 && machine.n_10g == 2))
+/* a 10G-capable port: on a 10G external PHY (machine.sds_settings) */
+uint8_t port_is_10g(uint8_t port) __banked;	/* rtl837x_port.c */
+#define OM_TEN_G(l)	port_is_10g(l)
+/* a port with an SFP cage (machine.sds_settings) */
+#define OM_IS_SFP(l)	(port_to_sds_usage(l) == SDS_SFP)
 
 /*
  * Staging (DESIGN.md 5.2-5.3): apply runs as the cfg job (om_job.c), an

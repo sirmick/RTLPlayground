@@ -18,28 +18,23 @@ __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	// The stock firmware keeps the switch's MAC address here
 	.mac_flash_offset = 0x1FC000,
-	.n_sfp = 2,
-	// The left SFP cage (port 5) is on MAC 8 / SerDes 1, the right one (port 6)
-	// on MAC 3 / SerDes 0, as on the SWTG024AS boards: a DAC in the right cage
-	// links on MAC 3.
-	.log_to_phys_port = {0, 0, 0, 6, 1, 2, 3, 4, 5},
-	.phys_to_log_port = {4, 5, 6, 7, 8, 3, 0, 0, 0},
-	.is_sfp = {0, 0, 0, 2, 0, 0, 0, 0, 1},
+	// Front ports 1-4 copper (logical 4-7), 5 the left cage (logical 8, SerDes
+	// 1), 6 the right one (logical 3, SerDes 0, as on the SWTG024AS boards: a
+	// DAC in the right cage links on MAC 3)
+	.log_to_phys_port = {NOP, NOP, NOP, 6, 1, 2, 3, 4, 5},
 	// SFP pins, seen on this board by moving a module between the cages: module
 	// detect is low while a module is in, and the EEPROM answers on the bus
 	// listed. No GPIO input changed for LOS, so it isn't used.
-	// Left SFP port (5)
-	.sfp_port[0].pin_detect = GPIO38,
-	.sfp_port[0].pin_los = GPIO_NA,
-	.sfp_port[0].pin_tx_disable = GPIO_NA,
-	.sfp_port[0].sds = 1,
-	.sfp_port[0].i2c = I2CBUS( GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1 ),
-	// Right SFP port (6)
-	.sfp_port[1].pin_detect = GPIO37,
-	.sfp_port[1].pin_los = GPIO_NA,
-	.sfp_port[1].pin_tx_disable = GPIO_NA,
-	.sfp_port[1].sds = 0,
-	.sfp_port[1].i2c = I2CBUS( GPIO41_I2C_SDA3_MDIO1, GPIO40_I2C_SCL3_MDC1 ),
+	.sds_settings[1].usage = SDS_SFP,
+	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO38,
+	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_NA,
+	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
+	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS( GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1 ),
+	.sds_settings[0].usage = SDS_SFP,
+	.sds_settings[0].sds_settings_t.sfp.pin_detect = GPIO37,
+	.sds_settings[0].sds_settings_t.sfp.pin_los = GPIO_NA,
+	.sds_settings[0].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
+	.sds_settings[0].sds_settings_t.sfp.i2c = I2CBUS( GPIO41_I2C_SDA3_MDIO1, GPIO40_I2C_SCL3_MDC1 ),
 	// Reset button: GPIO48, low while pressed (seen on this board)
 	.reset_pin = GPIO48_I2C_SCL1,
 	// LED 28 lights the front's "S" LED, steadily: the system LED states

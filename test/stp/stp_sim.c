@@ -355,6 +355,48 @@ static void check_state(uint8_t port, uint8_t want, const char *what)
 		printf("  ok: %s (port %u %s)\n", what, port + 1, state_name(got));
 }
 
+/* The scenarios written against upstream's `stp port N|lag L on|off|guard
+ * X` command: the same change as om_stp.c's ent_apply makes for
+ * stp.port.N / stp.lag.L (enabled, guard), then stp_port_admin() as the
+ * command did. Anything else stops the run. */
+static void sim_cmd(const char *c)
+{
+	unsigned n;
+	char kind[8], w[8], v[8] = "";
+	uint8_t e;
+
+	if (sscanf(c, "stp %7s %u %7s %7s", kind, &n, w, v) < 3 || !n
+	    || (strcmp(kind, "port") && strcmp(kind, "lag"))) {
+		printf("sim_cmd: no such command: %s\n", c);
+		exit(1);
+	}
+	e = !strcmp(kind, "lag") ? STP_LAG_BASE + n - 1 : n - 1;
+	if (!strcmp(w, "on")) {
+		stp_pflags[e] |= STP_PF_ENABLED;
+		stp_pflags[e] &= ~STP_PF_TRIPPED;
+		if (stp_enabled)
+			stp_port_admin(e);
+	} else if (!strcmp(w, "off")) {
+		stp_pflags[e] &= ~STP_PF_ENABLED;
+		if (stp_enabled)
+			stp_port_admin(e);
+	} else if (!strcmp(w, "guard") && (!strcmp(v, "bpdu") || !strcmp(v, "root") || !strcmp(v, "none"))) {
+		stp_pflags[e] &= ~(STP_PF_BPDUGUARD | STP_PF_ROOTGUARD);
+		if (!strcmp(v, "bpdu"))
+			stp_pflags[e] |= STP_PF_BPDUGUARD;
+		else if (!strcmp(v, "root"))
+			stp_pflags[e] |= STP_PF_ROOTGUARD;
+		if (stp_pflags[e] & STP_PF_TRIPPED) {
+			stp_pflags[e] &= ~STP_PF_TRIPPED;
+			stp_port_admin(e);
+		}
+	} else {
+		printf("sim_cmd: no such command: %s\n", c);
+		exit(1);
+	}
+}
+
+
 static void reset_all(void)
 {
 	memset(mstp_reg, 0, sizeof(mstp_reg));
@@ -2511,6 +2553,36 @@ static void scen_port_id_panel(void)
 	check_state(6, 1, "its BPDU coming back on another port blocks chip port 6");
 }
 
+static void scen_guard_acts_once(void)
+{
+	struct sim_bpdu r = rogue_on(3);
+	int writes;
+
+	printf("70. a guard that has stopped a port is not run again for every BPDU\n");
+	reset_all();
+	stp_pflags[3] |= STP_PF_BPDUGUARD;	/* stp.port.4.guard bpdu */
+	links_set(1 << 3);
+	secs(6);
+	bpdu_in(&r);
+	check(stp_pflags[3] & STP_PF_TRIPPED, "the BPDU trips the BPDU guard on port 4");
+	writes = mstp_writes;
+	for (int i = 0; i < 10; i++)
+		bpdu_in(&r);
+	check(mstp_writes == writes, "ten more BPDUs write nothing to the port state");
+	reset_all();
+	stp_pflags[3] = (stp_pflags[3] & ~STP_PF_BPDUGUARD) | STP_PF_ROOTGUARD;	/* guard root */
+	links_set(1 << 3);
+	secs(6);
+	bpdu_in(&r);
+	check_state(3, 1, "a better root on a root guard port blocks it");
+	writes = mstp_writes;
+	for (int i = 0; i < 10; i++)
+		bpdu_in(&r);
+	check(mstp_writes == writes && port_state(3) == 1, "ten more of them keep it blocked without a write");
+	stp_pflags[3] &= ~STP_PF_ROOTGUARD;
+}
+
+
 static void scen_guard_clear(void)
 {
 	struct sim_bpdu b = { .port = 3, .root_prio = 0x40, .root_cost = 0, .br_prio = 0x40, .port_id = 2 };
@@ -2524,7 +2596,8 @@ static void scen_guard_clear(void)
 	memcpy(b.br_mac, ROOT_MAC, 6);
 	bpdu_in(&b);
 	check((stp_pflags[3] & STP_PF_TRIPPED) && port_state(3) == 0, "a BPDU in trips the guard: the port disabled");
-	stp_ent_restart(3);		/* do stp.port.4.clear_guard */
+	stp_pflags[3] &= ~STP_PF_TRIPPED;	/* do stp.port.4.clear_guard (om_stp.c's ent_untrip) */
+	stp_ent_restart(3);
 	check(!(stp_pflags[3] & STP_PF_TRIPPED) && port_state(3) == 1, "clear_guard: untripped, discarding first");
 	stp_pflags[3] &= ~STP_PF_BPDUGUARD;
 }
@@ -2599,6 +2672,7 @@ int main(int argc, char **argv)
 	scen_mikrotik_wire_capture();
 	scen_port_id_panel();
 	scen_guard_clear();
+	scen_guard_acts_once();
 	if (failures) {
 		printf("\n%d check(s) failed\n", failures);
 		return 1;

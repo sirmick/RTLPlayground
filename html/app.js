@@ -312,7 +312,7 @@ var LANG = {
         sy_ntpint_err: "Poll interval must be 1-1440",
         sy_time_note: "The switch has no battery backed clock: the time is lost at every restart and set again from the NTP server once the network is up. Save to flash to keep the settings.",
         sy_sysport_err: "Syslog port must be 1-65535",
-        sy_pw_len: "Password: 1-20 characters",
+        sy_pw_len: "Password: 1-20 bytes",
         sy_pw_space: "Password cannot contain spaces",
         sy_pw_match: "Passwords do not match",
         sy_pw_q: "Change admin password?",
@@ -607,7 +607,7 @@ var LANG = {
         sy_dhcp_q: "DHCP に切り替えますか?",
         sy_sysip_err: "syslog サーバー IP が無効です",
         sy_sysport_err: "syslog ポートは 1〜65535 の範囲で指定してください",
-        sy_pw_len: "パスワード: 1〜20 文字",
+        sy_pw_len: "パスワード: 1〜20 バイト",
         sy_pw_space: "パスワードに空白は使えません",
         sy_pw_match: "パスワードが一致しません",
         sy_pw_q: "管理者パスワードを変更しますか?",
@@ -945,7 +945,7 @@ var LANG = {
         sy_ntpint_err: "轮询间隔必须为 1-1440",
         sy_time_note: "交换机没有电池供电的时钟：每次重启都会丢失时间，网络连通后会从 NTP 服务器重新获取时间。保存到 Flash 以保留这些设置。",
         sy_sysport_err: "syslog 端口范围为 1-65535",
-        sy_pw_len: "密码: 1-20 个字符",
+        sy_pw_len: "密码: 1-20 字节",
         sy_pw_space: "密码不能包含空格",
         sy_pw_match: "两次输入的密码不一致",
         sy_pw_q: "修改管理员密码?",
@@ -1225,7 +1225,7 @@ var LANG = {
         sy_dhcp_q: "¿Cambiar a DHCP?",
         sy_sysip_err: "IP del servidor syslog no válida",
         sy_sysport_err: "El puerto de syslog debe estar entre 1 y 65535",
-        sy_pw_len: "Contraseña: 1-20 caracteres",
+        sy_pw_len: "Contraseña: 1-20 bytes",
         sy_pw_space: "La contraseña no puede contener espacios",
         sy_pw_match: "Las contraseñas no coinciden",
         sy_pw_q: "¿Cambiar la contraseña de administrador?",
@@ -1487,6 +1487,25 @@ var LANG = {
         lldp_title: "Protocole de découverte de la couche de liason (LLDP)",
         lldp_portname: "Nom",
         lldp_enable: "Envoi de trames",
+        stp_pcs: "Coût du chemin",
+        stp_pcs_long: "Long (32 bit)",
+        stp_pcs_short: "Court (16 bit)",
+        stp_bh: "BPDUs avec STP désactivé",
+        stp_bh_flood: "Saturer",
+        stp_bh_filter: "Filtrer",
+        stp_r4: "Archiver",
+        stp_times: "Age maximum / Délay de renvoi",
+        stp_proto: "Protocole",
+        stp_nolink: "pas de lien",
+        stp_lasttc: "dernier",
+        stp_mcheck: "Tester",
+        stp_mcheck_t: "Renvoyer RST BPDUs pour savoir si le voisinage requiert toujours 802.1D",
+        stp_cnt: "Compteurs",
+        stp_crx: "BPDUs reçus",
+        stp_ctx: "BPDUs envoyés",
+        stp_ctrx: "TC reçus",
+        stp_cttx: "TC envoyés",
+        stp_cage: "Dernier BPDU [s]",   
         st_title: "Statiqtique du port",
         st_h: "cumul depuis le démarrage",
         st_details: "Détails",
@@ -1508,9 +1527,12 @@ var LANG = {
         v_setmgmt_t: "Mettre celui-ci en VLAN de management",
         v_member: "Membre",
         v_pvid: "PVID",
+        v_add: "Ajouter un nouveau VLAN",
         v_legend: "U = Membre détagué (UnTagged), T = membre tagué (Tagged), - = non membre. PVID (Port VLan ID) assigne ce VLAN au trafic entrant non tagué.",
         v_ing_apply: "Appliquer les filtes",
         v_del_t: "Supprimer le VLAN",
+        v_rename: "Renommer",
+        v_rename_t: "Renommer le VLAN",
         v_del_q: "Supprimer le VLAN {n}?",
         v_del_d: "Les ports conservent leur PVID tant qu'ils ne sont pas réassignés.",
         v_vid_err: "Entrez un identifiant VLAN (1-4094)",
@@ -1593,7 +1615,7 @@ var LANG = {
         sy_ntpint_err: "L'intervalle de scrutation doit être compris entre 1 et 1440",
         sy_time_note: "Le commutateur n'a pas d'horloge sauvegardée par batterie: L'heure est donc perdue à chaque redémarrage et doit être récupérée grâce au serveur NTP une fois le réseau fonctionnel. Sauvegardez en mémoire flash pour enregistrer les paramètres.",
         sy_sysport_err: "Le port Syslog doit être compris entre 1 et 65535",
-        sy_pw_len: "Mot de passe : 1 à 20 caractères",
+        sy_pw_len: "Mot de passe : 1 à 20 octets",
         sy_pw_space: "Le mot de passe ne doit pas contenir d'espaces",
         sy_pw_match: "Les mots de passe ne correspondent pas",
         sy_pw_q: "Changer le mot de passe d'administration?",
@@ -1934,7 +1956,7 @@ var LANG = {
         sy_ntp_err: "Hostname oder IPv4-Adresse des NTP-Servers eingeben",
         sy_ntpint_err: "Abfrageintervall muss zwischen 1 und 1440 liegen",
         sy_time_note: "Der Switch hat keine batteriegepufferte Uhr: Die Zeit geht bei jedem Neustart verloren und wird neu vom NTP-Server bezogen, sobald das Netzwerk bereit ist. Im Flash speichern, damit die Einstellungen erhalten bleiben.",
-        sy_pw_len: "Passwort: 1-20 Zeichen",
+        sy_pw_len: "Passwort: 1-20 Bytes",
         sy_pw_space: "Das Passwort darf keine Leerzeichen enthalten",
         sy_pw_match: "Die Passwörter stimmen nicht überein",
         sy_pw_q: "Admin-Passwort ändern?",
@@ -2781,6 +2803,7 @@ function modal(title, bodyEl, buttons) {
 
 function closeModal() {
     S.detail = null;
+    if (ctrPoll) ctrPoll.stop();
     $("mback").classList.remove("show")
 }
 $("mx").addEventListener("click", closeModal);
@@ -2928,20 +2951,21 @@ function Poller(fn, ms) {
 Poller.prototype.start = function() {
     if (this.on) return;
     this.on = true;
-    this.tick()
+    this.gen = (this.gen || 0) + 1;
+    this.tick(this.gen)
 };
 Poller.prototype.stop = function() {
     this.on = false;
     clearTimeout(this.t)
 };
-Poller.prototype.tick = function() {
+Poller.prototype.tick = function(gen) {
     var self = this;
     if (!self.on) return;
     var quiet = stgHold || document.hidden || Date.now() - lastInput > IDLE_STOP_MS;
     var run = quiet ? Promise.resolve() : Promise.resolve().then(self.fn).catch(function() {});
     run.then(function() {
-        if (self.on) self.t = setTimeout(function() {
-            self.tick()
+        if (self.on && gen === self.gen) self.t = setTimeout(function() {
+            self.tick(gen)
         }, self.ms);
     });
 };
@@ -5147,8 +5171,9 @@ $("sy-sesstmo").addEventListener("change", function() {
  * the login, where logging in with it and keeping it (stgAsk) confirms */
 $("sy-pwapply").addEventListener("click", function() {
     var a = $("sy-pw1").value,
-        b = $("sy-pw2").value;
-    if (a.length < 1 || a.length > 20) {
+        b = $("sy-pw2").value,
+        n = new Blob([a]).size;
+    if (n < 1 || n > 20) {
         toast(t("sy_pw_len"), "err");
         return;
     }

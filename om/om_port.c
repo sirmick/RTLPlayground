@@ -80,7 +80,7 @@ uint8_t om_apply_port(uint8_t idx) __banked
 	if (om_full)			/* the boot: every field written */
 		memset(&o, 0xff, sizeof(o));
 
-	if (!machine.is_sfp[l]) {
+	if (!OM_IS_SFP(l)) {
 		chg = r.eee != o.eee || r.eee_speeds != o.eee_speeds;
 		if (chg) {	/* the speeds advertised, capped by the port's */
 			b = r.eee ? r.eee_speeds : 0;
@@ -105,7 +105,7 @@ uint8_t om_apply_port(uint8_t idx) __banked
 			phy_set_speed();
 		}
 	} else if (r.speed != o.speed) {	/* the cage's: sfp_speed[] takes auto, 100m.. (no 10m) */
-		b = machine.is_sfp[l] - 1;
+		b = l == MAC_SDS1;		/* its SerDes, the slot sfp.c keys on */
 		sfp_speed[b] = r.speed ? r.speed - 1 : SFP_SPEED_AUTO;
 		if (!om_full) {		/* the module found again by the sfp task's next poll, then read */
 			sfp_pins_last |= 0x1 << (b << 2);
@@ -168,7 +168,7 @@ uint8_t om_check_port(uint8_t idx) __banked
 		om_fail(OM_E_BW_16);
 		return OM_ERR;
 	}
-	if (machine.is_sfp[l]) {
+	if (OM_IS_SFP(l)) {
 		if (r.speed == E_SPEED_10M || r.speed == E_SPEED_5G) {
 			om_fail(OM_E_SFP_SPEED);
 			return OM_ERR;
@@ -280,7 +280,7 @@ static __xdata uint16_t ct_l[4];
 uint8_t om_get_port(uint8_t idx) __banked
 {
 	l = idx;
-	S.media = machine.is_sfp[l] ? E_MEDIA_SFP : E_MEDIA_COPPER;
+	S.media = OM_IS_SFP(l) ? E_MEDIA_SFP : E_MEDIA_COPPER;
 	reg_read_m(RTL837X_REG_LINKS_STS);
 	S.link = (sfr_data[(l >> 3) + 1] >> (l & 7)) & 1;
 	S.speed = E_LSPEED_UNKNOWN;
@@ -297,7 +297,7 @@ uint8_t om_get_port(uint8_t idx) __banked
 		b &= 0xf;
 		if (b < E_LSPEED_UNKNOWN)
 			S.speed = b;
-		if (!machine.is_sfp[l]) {
+		if (!OM_IS_SFP(l)) {
 			phy_read(l, PHY_MMD31, PHY_MMD31_PHYSR);
 			S.duplex = (SFR_DATA_U16 >> 3) & 1;
 			reg_read_m(RTL837X_MAC_MSTR_SLV_STS);

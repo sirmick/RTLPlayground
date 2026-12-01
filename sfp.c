@@ -10,6 +10,7 @@
 #include "rtl837x_pins.h"
 #include "rtl837x_phy.h"
 #include "rtl837x_port.h"
+#include "rtl837x_serdes.h"
 #include "machine.h"
 #include "phy.h"
 #include "boot.h"
@@ -65,11 +66,11 @@ static inline uint8_t sfp_rate_to_sds_config(uint8_t rate)
 	if (rate == 0x1 || rate == 0x2)
 		return SDS_100FX;
 	if (rate == 0xc || rate == 0xd)
-		return SDS_1000BX_FIBER;
+		return SDS_1000BASEX;
 	if (rate >= 0x19 && rate <= 0x20)  // Ethernet 2.5 GBit
-		return SDS_HSG;
+		return SDS_2500BASEX;
 	if (rate >= 0x62 /* && rate < 0x70 */) // Force higher rates to 10G (e.g., 25G, 50G)
-		return SDS_10GR;
+		return SDS_10GBASER;
 
 	return 0xff;
 }
@@ -92,15 +93,33 @@ static __xdata uint8_t * __xdata dp;
 typedef char sfp_ddm_words[offsetof(struct st_sfp, ddm_laser) == offsetof(struct st_sfp, ddm_temp) + 10 &&
 	E_SFPLOS_LOS == 1 ? 1 : -1];
 
+/* A slot is a SerDes (machine.sds_settings), 0 or 1; state.sfp.N and the
+ * console's "Slot: N" count the board's cages from 1 in front panel order */
+static uint8_t sfp_first(void)		/* the slot of the cage further left */
+{
+	return is_slot_sfp(1) && (!is_slot_sfp(0)
+		|| machine.log_to_phys_port[MAC_SDS1] < machine.log_to_phys_port[MAC_SDS0]);
+}
+
+static uint8_t sfp_slot(uint8_t idx)	/* the idx-th cage's slot, 0xff: none */
+{
+	si = sfp_first();
+	if (!is_slot_sfp(si) || idx > 1)
+		return 0xff;
+	if (idx)
+		si = is_slot_sfp(!si) ? !si : 0xff;
+	return si;
+}
+
 uint8_t om_get_sfp(uint8_t idx) __banked
 {
 	memset((__xdata uint8_t *)&F, 0, sizeof(F));
-	if (idx >= machine.n_sfp)
+	if ((idx = sfp_slot(idx)) == 0xff)
 		return OM_OK;
 	si = idx << 2;			/* the slot's pin bits */
 	F.present = ~sfp_pins_last >> si & 1;	/* shifts: a test would take a bit of IRAM */
 	F.los = sfp_pins_last >> (si + 1) & 1;
-	if (machine.sfp_port[idx].pin_los == GPIO_NA)
+	if (machine.sds_settings[idx].sds_settings_t.sfp.pin_los == GPIO_NA)
 		F.los = E_SFPLOS_NONE;
 	F.ready = sfp_ready[idx];
 	F.id_ok = sfp_id_ok[idx];
@@ -184,10 +203,12 @@ void sfp_apply_quirks(uint8_t sfp) __banked __reentrant
 /* Inititalize SFP GPIOs */
 void setup_sfp_gpio(void) __banked
 {
-	for (uint8_t sfp = 0; sfp < machine.n_sfp; sfp++) {
-		gpio_input_setup(machine.sfp_port[sfp].pin_detect);
-		gpio_input_setup(machine.sfp_port[sfp].pin_los);
-		gpio_output_setup(machine.sfp_port[sfp].pin_tx_disable, 0);
+	for (uint8_t sfp = 0; sfp < 2; sfp++) {
+		if (machine.sds_settings[sfp].usage != SDS_SFP)
+			continue;
+		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_detect);
+		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_los);
+		gpio_output_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_tx_disable, 0);
 	}
 }
 
@@ -199,6 +220,15 @@ void setup_sfp_gpio(void) __banked
  * is the old one-call read's, in its order. */
 static __xdata uint8_t sfp, ri, rj, rc, pm;	/* the slot, a transaction, a byte, the slot's pin bit */
 static __xdata uint8_t * __xdata rp;
+
+static void sfp_say(__code const char *what)	/* "<MODULE INSERTED>  Slot: N" */
+{
+	print_string(what);
+	print_string("  Slot: ");
+	write_char('1' + (sfp != sfp_first()));
+	write_char('\n');
+}
+
 static __xdata uint8_t sfp_ddm_wait[2];	/* polls to the next DDM refresh */
 
 static uint8_t sfp_read_failed(void)
@@ -271,7 +301,7 @@ uint8_t sfp_read_next(uint8_t slot) __banked
 void sfp_configure(uint8_t slot) __banked
 {
 	sfp = slot;
-	sds_config(machine.sfp_port[sfp].sds, sfp_rate_to_sds_config(sfp_rate[sfp]));
+	sds_pcs_config(sfp, sfp_rate_to_sds_config(sfp_rate[sfp]), true);
 	sfp_ready[sfp] = 1;
 	sfp_dd[sfp] = 0;
 	sfp_ddm_wait[sfp] = 0;
@@ -317,10 +347,10 @@ uint8_t sfp_pins(uint8_t slot) __banked
 {
 	sfp = slot;
 	pm = 0x01 << (sfp << 2);
-	if (!gpio_pin_test(machine.sfp_port[sfp].pin_detect)) {
+	if (!gpio_pin_test(machine.sds_settings[sfp].sds_settings_t.sfp.pin_detect)) {
 		if (sfp_pins_last & pm) {
 			sfp_pins_last &= ~pm;
-			print_string("\n<MODULE INSERTED>  Slot: "); write_char('1' + sfp); write_char('\n');
+			sfp_say("\n<MODULE INSERTED>");
 			timer_set(&sfp_wake_timer[sfp], SFP_WAKE_TICKS);
 			sfp_wake_pending[sfp] = 1;
 			sfp_ready[sfp] = sfp_id_ok[sfp] = sfp_diag_ok[sfp] = 0;
@@ -333,18 +363,19 @@ uint8_t sfp_pins(uint8_t slot) __banked
 		sfp_pins_last |= pm;
 		sfp_wake_pending[sfp] = 0;
 		sfp_ready[sfp] = sfp_id_ok[sfp] = sfp_diag_ok[sfp] = 0;
-		print_string("\n<MODULE REMOVED>  Slot: "); write_char('1' + sfp); write_char('\n');
+		sfp_say("\n<MODULE REMOVED>");
+		sds_pcs_config(sfp, SDS_OFF, false);
 	}
 
 	pm <<= 1;
-	if (!gpio_pin_test(machine.sfp_port[sfp].pin_los)) {
+	if (!gpio_pin_test(machine.sds_settings[sfp].sds_settings_t.sfp.pin_los)) {
 		if (sfp_pins_last & pm) { // 0x2 0x08
 			sfp_pins_last &= ~pm;
-			print_string("\n<SFP-RX OK>  Slot: "); write_char('1' + sfp); write_char('\n');
+			sfp_say("\n<SFP-RX OK>");
 		}
 	} else if (!(sfp_pins_last & pm)) {
 		sfp_pins_last |= pm;
-		print_string("\n<SFP-RX LOS>  Slot: "); write_char('1' + sfp); write_char('\n');
+		sfp_say("\n<SFP-RX LOS>");
 	}
 	return 0;
 }

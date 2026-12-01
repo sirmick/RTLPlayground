@@ -36,6 +36,15 @@
 
 ## Fixed
 
+- 10G RJ45 ports (RTL8261BE)
+  - On the Hasivo S600WP-4GT-2XGT-SE the ports linked but received nothing. They now receive at 1G,
+    2.5G, 5G and 10G.
+  - New machine field `rtl8261_sds_inv` for the RTL8261BE SerDes lane polarity (MMD30 0xc1,
+    `PHY_MMD30_SDS_GLOBAL_CFG`, flags `RTL8261_HSO_INV` and `RTL8261_HSI_INV`), set per board.
+    The ZX310S boards keep `RTL8261_HSI_INV` (0xc1 = 0x0167), the S600W(P)-4GT-2XGT-SE needs
+    `RTL8261_HSO_INV` (0x01a7) like its stock firmware.
+  - Hasivo S600W(P)-4GT-2XGT-SE: front ports 5 and 6 were swapped in the web interface and CLI.
+
 - Time
   - `rtl8372_init()` sets SDS 0 to SGMII as the stock firmware does. The masks were 0, so on RTL8372
     boards without 10G ports both SerDes stayed off, and with SDS 0 off `RTL837X_REG_SEC_COUNTER`
@@ -63,6 +72,10 @@
     Hardware reset leaves SFR 0x97 at 1, which maps xdata 0x4000-0xbfff to the flash image,
     and it was cleared only in `main()`, after the C startup code had copied and cleared them.
     This showed as a random web session timeout and LLDP blocked on some ports without config.
+
+- 10G RJ45 ports (RTL8261BE)
+  - `port <n> auto` now advertises 5G and 10G on these ports, it left a 10G partner at 2.5G. The
+    forced 5G and 10G settings advertise their speed instead of 2.5G.
 
 ## Breaking changes
 

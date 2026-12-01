@@ -85,11 +85,11 @@ else ifneq ($(strip $(MACHINE)),)
 	FRIENDLY_NAME := $(shell jq -er --arg machine "$(MACHINE)" '[.[] | select(.machine == $$machine)] | if length == 0 then error("MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR)") elif length == 1 then .[0].friendly_name else error("expected exactly one machine entry") end' $(MACHINE_DESCRIPTOR))
 	MACHINE_PCB_NAME := $(shell jq -er --arg machine "$(MACHINE)" '[.[] | select(.machine == $$machine)] | if length == 0 then error("MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR)") elif length == 1 then .[0].pcb else error("expected exactly one machine entry") end' $(MACHINE_DESCRIPTOR))
 	ifeq ($(strip $(FRIENDLY_NAME)),)
-	$(error MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR))
+    $(error MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR))
 	endif
 	MACHINE_SRC = machine/pcb/$(MACHINE_PCB_NAME).c
 	else
-	$(error Machine registry $(MACHINE_DESCRIPTOR) does not exist)
+    $(error Machine registry $(MACHINE_DESCRIPTOR) does not exist)
 	endif
 else
 	MACHINE_SRC =
@@ -110,7 +110,8 @@ endif
 
 # PCB information
 ifneq ($(strip $(MACHINE_SRC)),)
-MACHINE_CHIPSET := $(shell sed -n 's/^#define MACHINE_CHIPSET //p' $(MACHINE_SRC) 2>/dev/null | head -n 1)
+H := \#
+MACHINE_CHIPSET := $(shell sed -n 's/^$Hdefine MACHINE_CHIPSET //p' $(MACHINE_SRC) 2>/dev/null | head -n 1)
 else
 MACHINE_CHIPSET =
 endif
@@ -302,6 +303,7 @@ $(CONFIG):
 SRCS = \
 	$(MACHINE_SRC) \
 	$(MACHINE_INIT_SRC) \
+	machine.c \
 	cmd_editor.c \
 	con_ring.c \
 	frame_tx.c \
@@ -334,6 +336,7 @@ SRCS += \
 	rtl837x_pins.c\
 	rtl837x_port.c \
 	rtl837x_stp.c \
+	rtl837x_serdes.c \
 	rtl837x_lldp.c \
 	rtl837x_lacp.c \
 	rtl837x_rldp.c \
@@ -362,11 +365,12 @@ DEPS := ${SRCS:%.c=$(BUILDDIR)/%.d}
 
 # Code banks. These sources stay in the home bank: interrupt handlers and the
 # code they call, the flash and update code (it rewrites the banks), the board
-# definition, and the generated web UI index (html_data names its own bank).
+# definition and its plain (not __banked) helpers in machine.c, and the
+# generated web UI index (html_data names its own bank).
 # Every other C source is compiled into the area BANKED, and each build places
 # it in BANK1-3 after compiling (tools/place_banks.py, result in
 # $(BUILDDIR)/banks.txt): no bank placement in the sources or anywhere else.
-RESIDENT_SRCS = $(MACHINE_SRC) html_data.c rtlplayground.c boot0.c update_apply.c timer.c \
+RESIDENT_SRCS = $(MACHINE_SRC) machine.c html_data.c rtlplayground.c boot0.c update_apply.c timer.c \
 	udp_apps.c rtl837x_flash.c rtl837x_nic.c con_ring.c
 # The scheduler test image adds its sources here (make schedtest).
 ifneq ($(SCHEDTEST),)
@@ -572,6 +576,7 @@ $(BUILDDIR)/rtlplayground-install-$(FILENAME_EXTENSION).bin: $(BUILDDIR)/rtlplay
 	cat $(BUILDDIR)/rtlplayground-$(FILENAME_EXTENSION).bin $(BUILDDIR)/rtlplayground-loader-$(FILENAME_EXTENSION).bin > $@
 
 .PHONY: clean distclean all $(SUBDIRS) $(SUBDIRSCLEAN) create_build_dir
+.DELETE_ON_ERROR:
 
 # Every machine description is checked by compiling its selected PCB source.
 MACHINE_DEFS := $(shell jq -er 'if type == "array" then .[].machine else error("expected an array") end' $(MACHINE_REGISTRY))

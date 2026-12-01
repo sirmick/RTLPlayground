@@ -20,16 +20,15 @@
 
 /* ---- the environment om.c links against ---------------------------------- */
 
-/* an 8x-like board: nine ports, the ninth an SFP; physical n is logical n-1 */
+/* an 8x-like board: nine ports, the ninth an SFP (SerDes 1); physical n is
+ * logical n-1 */
 const struct machine machine = {
 	.machine_name = "test",
 	.isRTL8373 = 1,
-	.n_sfp = 1,
-	.n_10g = 0,
 	.log_to_phys_port = {1, 2, 3, 4, 5, 6, 7, 8, 9},
-	.phys_to_log_port = {0, 1, 2, 3, 4, 5, 6, 7, 8},
-	.is_sfp = {0, 0, 0, 0, 0, 0, 0, 0, 1},
+	.sds_settings[1].usage = SDS_SFP,
 };
+uint8_t port_is_10g(uint8_t port) { (void)port; return 0; }	/* no 10G PHY */
 
 uint8_t cmd_words_len;
 uint8_t cmd_words_b[15];
@@ -187,7 +186,7 @@ uint8_t om_get_port(uint8_t idx)
 	memset(&om_st.port, 0, sizeof(om_st.port));
 	om_st.port.link = idx == 1;
 	om_st.port.speed = E_LSPEED_2G5;
-	om_st.port.media = machine.is_sfp[idx] ? E_MEDIA_SFP : E_MEDIA_COPPER;
+	om_st.port.media = port_to_sds_usage(idx) == SDS_SFP ? E_MEDIA_SFP : E_MEDIA_COPPER;
 	om_st.port.macs = 7;
 	memcpy(om_st.port.tx_good, &st_tx_good, 8);	/* little endian on x86 too */
 	om_st.port.cabletest_pair_a_length_m = st_len;

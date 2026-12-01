@@ -89,6 +89,9 @@ struct vlan_tag {
 #define CMD_HISTORY_SIZE 0x100	/* the editor's recall (cmd_editor.c) */
 #define CMD_HISTORY_MASK (CMD_HISTORY_SIZE - 1)
 
+// #define BIT(bit) (((uint8_t)1) << bit)
+#define BITU16(bit) (((uint16_t)1) << bit)
+
 enum sfp_speeds {
 	SFP_SPEED_AUTO = 0,
 	SFP_SPEED_100M,
@@ -159,6 +162,7 @@ void reg_write(uint16_t reg_addr);
 void reg_write_m(uint16_t reg_addr);
 void sds_read(uint8_t sds_id, uint8_t page, uint8_t reg);
 void sds_write_v(uint8_t sds_id, uint8_t page, uint8_t reg, uint16_t v);
+void sds_modify(uint8_t sds_id, uint8_t page, uint8_t reg, uint16_t mask, uint16_t set);
 void delay(uint16_t t);
 void write_char_no_syslog(char c);
 void write_char(char c);

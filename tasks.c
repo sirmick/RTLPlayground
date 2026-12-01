@@ -417,7 +417,7 @@ TASK(sfp, fixed, once, count=2, first=start)
 STEP(sfp, start)
 {
 	ti = sched_cur - T_SFP0;
-	if (ti >= machine.n_sfp)
+	if (!is_slot_sfp(ti))		/* ti: a SerDes, 0 or 1 (machine.sds_settings) */
 		return STEP_END;
 	task_until(sched_now + SFP_TICKS);
 	return STEP_ARG(S_SFP_POLL, sched_now + SFP_TICKS);	/* arg: the slot's poll tick */

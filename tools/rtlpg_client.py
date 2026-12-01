@@ -77,26 +77,40 @@ def machine_source(m):
 
 
 class Board:
-    """A machine's ports: log_to_phys, phys_to_log, is_sfp, chip, n_10g."""
+    """A machine's ports: log_to_phys, phys_to_log, its SFP ports, its 10G
+    ports, chip."""
 
     def __init__(self, machine=None):
         self.name = machine or "8x"
         self.l2p = list(range(1, 10))
         self.p2l = list(range(9))
         self.sfp = [0] * 8 + [1]
+        self.ten_g = set()
         self.rtl8373 = True
-        self.n_10g = 0
         self.min_port, self.max_port = 0, 8
         if machine:
             self._read(machine)
 
     def _read(self, m):
-        c = h = open(machine_source(m)).read()	# the PCB source has it all
-        arr = lambda n: [int(x, 0) for x in re.search(r"\.%s\s*=\s*\{([^}]*)\}" % n, c)[1].split(",") if x.strip()]
-        self.l2p, self.p2l = arr("log_to_phys_port"), arr("phys_to_log_port")
-        self.sfp = arr("is_sfp")
-        t = re.search(r"\.n_10g\s*=\s*(\d+)", c)
-        self.n_10g = int(t[1]) if t else 0
+        """The PCB source (machine.h's struct): log_to_phys_port, NOP for no
+        front port; sds_settings[0] is logical 3's SerDes, [1] logical 8's,
+        an SFP cage (.usage = SDS_SFP) or an external PHY (EPHY_<type>(..),
+        an RTL8261BE a 10G one)."""
+        c = h = open(machine_source(m)).read()
+        l2p = re.search(r"\.log_to_phys_port\s*=\s*\{([^}]*)\}", c)[1]
+        self.l2p = [0xff if x.strip() == "NOP" else int(x, 0) for x in l2p.split(",") if x.strip()]
+        self.p2l = [0xff] * 9		# a front port no logical port has: none
+        for lp, n in enumerate(self.l2p):
+            if 1 <= n <= 9:
+                self.p2l[n - 1] = lp
+        self.sfp = [0] * 9
+        self.ten_g = set()
+        for sds, lp in ((0, 3), (1, 8)):
+            if re.search(r"\.sds_settings\[%d\]\.usage\s*=\s*SDS_SFP\b" % sds, c):
+                self.sfp[lp] = 1
+            t = re.search(r"\.sds_settings\[%d\]\s*=\s*(EPHY_\w+)\(" % sds, c)
+            if t and t[1] == "EPHY_RTL8261BE":
+                self.ten_g.add(lp)
         chip = re.search(r"#define\s+MACHINE_CHIPSET\s+(\w+)", h)[1]
         self.rtl8373 = chip == "RTL8373"
         self.min_port = 3 if chip == "RTL8372" else 0
@@ -125,7 +139,7 @@ class Board:
         if w == 2:
             return bool(self.sfp[lp])
         if w == 3:
-            return (lp == 3 and self.n_10g) or (lp == 8 and self.n_10g == 2)
+            return lp in self.ten_g
         return True
 
     def isolate_default(self):

@@ -210,7 +210,8 @@ bool is_url_word_x(__xdata uint8_t *uri_str_p, __xdata uint8_t *src_str_p)
 				u = (u << 4) | (u >> 4);
 
 				uint8_t p = *uri_str_p++;
-				u |= p - '0' < 10 ? (p - '0') : (p - 'A' + 10);
+				// | 0x20 folds 'A'-'F' onto 'a'-'f'; both cases are valid
+				u |= p - '0' < 10 ? (p - '0') : ((p | 0x20) - 'a' + 10);
 
 				// force `jbc`-instruction.
 				if (again) {
@@ -313,11 +314,13 @@ __xdata uint8_t *scan_header(__xdata uint8_t * __xdata p)
 			 * cookies in any order. Match "session" not "session=" -
 			 * is_word() requires a separator after the match and '=' is
 			 * one, so this also rejects a longer key like "sessionx". */
+			uint8_t name_start = 1;
 			while (*v && *v != '\r' && *v != '\n') {
-				if (is_word(v, "session")) {
+				if (name_start && is_word(v, "session")) {
 					session = v + 8;	/* past "session=" */
 					break;
 				}
+				name_start = *v == ' ' || *v == ';';
 				v++;
 			}
 		}
@@ -935,7 +938,8 @@ void handle_post(uint16_t body_off)
 		// Find end of request path
 		while (*p && !is_separator(*p))
 			p++;
-		*p++ = NUL;
+		if (*p)
+			*p++ = NUL;
 
 		// Find end of request header
 		boundary[0] =NUL;
@@ -1121,6 +1125,8 @@ void httpd_appcall(void)
 			uip_abort();
 			s->tstate = TSTATE_CLOSED;
 		}
+		else if (uip_newdata())	/* a request with the handshake's ACK (#981) */
+			goto newdata;
 	} else if (uip_closed()) {
 		dbg_string("Connection closed\n");
 		webcmd_pending = webcmd_done = webcmd_busy = webcmd_wait = 0;	/* nobody waits for a /cmd */
@@ -1246,6 +1252,7 @@ void httpd_appcall(void)
 			goto do_send;
 		}
 	} else if (uip_newdata() && s->tstate != TSTATE_TX) {
+newdata:
 		cont_len = 0;
 		dbg_char('<'); dbg_short(uip_len); dbg_char('\n');
 		__xdata uint8_t *p = uip_appdata;

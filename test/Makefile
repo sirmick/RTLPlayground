@@ -66,9 +66,13 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
 # The table tests link the register mock and one environment file; stub/
 # stands in for the two headers a firmware build generates.
 TABLE_ENV = support.c hw_mock.c env_tables.c $(SRCROOT)/cmd_editor.c \
-            $(SRCROOT)/rtl837x_port.c
+            $(SRCROOT)/rtl837x_port.c \
+            $(SRCROOT)/machine.c
 
-all: run
+all: run stp
+
+stp:
+	$(MAKE) -C stp
 
 $(BUILDDIR):
 	mkdir -p $(BUILDDIR)
@@ -97,7 +101,7 @@ $(BUILDDIR)/om_t/om_gen.c $(BUILDDIR)/om_t/om_gen.h $(BUILDDIR)/om_t/help.bin &:
 	python3 $(SRCROOT)/tools/om_gen.py -s $(SRCROOT)/schema -s $(SCHED_T)/om -s om_schema --no-sector -o $(BUILDDIR)/om_t \
 		--help-blob $(BUILDDIR)/om_t/help.bin --help-room 8192 > /dev/null
 $(BUILDDIR)/test_om $(BUILDDIR)/nohelp/test_om: CFLAGS := $(subst -I$(BUILDDIR)/om,-I$(BUILDDIR)/om_t,$(CFLAGS)) -DLAYOUT_COMPACT
-OM_T_SRCS = test_om.c support.c flash_dev.c crc16_host.c $(SRCROOT)/cmd_editor.c $(SRCROOT)/om/om.c $(SRCROOT)/om/om_vlan.c $(SRCROOT)/om/om_lag.c $(SRCROOT)/om/om_stp.c $(BUILDDIR)/om_t/om_gen.c
+OM_T_SRCS = test_om.c support.c flash_dev.c crc16_host.c $(SRCROOT)/machine.c $(SRCROOT)/cmd_editor.c $(SRCROOT)/om/om.c $(SRCROOT)/om/om_vlan.c $(SRCROOT)/om/om_lag.c $(SRCROOT)/om/om_stp.c $(BUILDDIR)/om_t/om_gen.c
 $(BUILDDIR)/test_om: $(OM_T_SRCS) $(BUILDDIR)/om_t/help.bin | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(OM_T_SRCS) -o $@ $(LDFLAGS)
 	$(CC) $(CFLAGS) -MM -MP -MT $@ $(OM_T_SRCS) > $@.d
@@ -271,5 +275,6 @@ quick: $(QUICK:=.ok)
 
 clean:
 	rm -rf $(BUILDDIR)
+	$(MAKE) -C stp clean
 
-.PHONY: all run quick clean
+.PHONY: all run quick stp clean

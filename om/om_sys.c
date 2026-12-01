@@ -127,13 +127,15 @@ uint8_t om_get_sys(uint8_t idx) __banked
 	S.sfp_ports = 0;
 	v = 1;
 	for (l = 0; l < 9; l++) {
-		if (machine.is_sfp[l])
+		if (OM_IS_SFP(l))
 			S.sfp_ports |= v;
 		v <<= 1;
 	}
-	S.ports_10g = 0;		/* OM_TEN_G(): logical 3, and 8 with two */
-	if (machine.n_10g)
-		S.ports_10g = machine.n_10g == 2 ? 0x108 : 0x008;
+	S.ports_10g = 0;		/* OM_TEN_G(): a SerDes port's 10G PHY */
+	if (OM_TEN_G(MAC_SDS0))
+		S.ports_10g |= 1 << MAC_SDS0;
+	if (OM_TEN_G(MAC_SDS1))
+		S.ports_10g |= 1 << MAC_SDS1;
 	S.image_size = IMAGE_SIZE;
 	reg_read_m(RTL837X_REG_SEC_COUNTER);	/* big endian, into little */
 	UP[0] = sfr_data[3];

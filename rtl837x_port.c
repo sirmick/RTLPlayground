@@ -371,12 +371,13 @@ uint16_t port_isolation_get(uint8_t port) __banked
 void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 {
 
-	if (machine.is_sfp[port])
+	if (port_to_sds_usage(port) == SDS_SFP)
 		return;
 
 	REG_SET(RTL837X_EEE_CTRL_BASE + (port << 8), EEE_RX_ENABLE | EEE_TX_ENABLE);
 	// Enable all speeds up to the specified speed
 	if (speed & EEE_100) {
+			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, 0);
 			// Enable EEE advertisement for 100BASE-T via EEE Advertisement Reg
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV, PHY_EEE_BIT_100M);
 			return;
@@ -413,12 +414,21 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 }
 
 
+/* a port on a 10G external PHY (an RTL8261BE, machine.sds_settings) */
+uint8_t port_is_10g(uint8_t port) __banked
+{
+	__xdata int8_t sds = port_to_sds(port);
+	return sds >= 0 && machine.sds_settings[sds].usage == SDS_EPHY
+	       && get_phy_max_speed(machine.sds_settings[sds].sds_settings_t.ephy.type) == PHY_SPEED_10G;
+}
+
+
 static __xdata uint8_t eee_speed;	/* port_eee_enable_all()'s */
 
 /* all ports' speed: the 10G ports' own; 2.5G for the others' 10G */
 static uint8_t eee_port_speed(uint8_t i)
 {
-	if ((i == 3 && machine.n_10g) || (i == 8 && machine.n_10g == 2) || !(eee_speed & EEE_10G))
+	if (port_is_10g(i) || !(eee_speed & EEE_10G))
 		return eee_speed;
 	return (eee_speed & EEE_NORESET) | EEE_2G5;
 }

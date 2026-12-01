@@ -210,7 +210,7 @@ static uint8_t log_of(uint8_t n)
 {
 	if (n < 1 || n > 9)
 		return 0xff;
-	n = machine.phys_to_log_port[n - 1];
+	n = (uint8_t)phys_to_log_port(n);	/* -1: none, which isn't valid */
 	return MACHINE_PORT_VALID(n) ? n : 0xff;
 }
 
@@ -218,9 +218,9 @@ static uint8_t om_when(void)		/* fd exists on cur_l */
 {
 	switch ((fdx.tw >> T_WHEN) & 3) {
 	case W_COPPER:
-		return !machine.is_sfp[cur_l];
+		return !OM_IS_SFP(cur_l);
 	case W_SFP:
-		return machine.is_sfp[cur_l] != 0;
+		return OM_IS_SFP(cur_l);
 	case W_10G:
 		return OM_TEN_G(cur_l);
 	}

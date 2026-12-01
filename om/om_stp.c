@@ -115,12 +115,15 @@ static void ent_mcheck(void)
 		stp_port_mcheck(e);
 }
 
-/* a tripped BPDU guard (only while STP runs: stp_off clears it): the entity
- * starts over, as at its link up */
+/* clear_guard, a tripped BPDU guard (only while STP runs: stp_off clears
+ * it): the trip off, then the entity starts over as at its link up
+ * (stp_ent_reset() keeps a port that is still tripped disabled) */
 static void ent_untrip(void)
 {
-	if (stp_pflags[e] & STP_PF_TRIPPED)
+	if (stp_pflags[e] & STP_PF_TRIPPED) {
+		stp_pflags[e] &= ~STP_PF_TRIPPED;
 		stp_ent_restart(e);
+	}
 }
 
 uint8_t om_apply_stp_port(uint8_t idx) __banked

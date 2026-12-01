@@ -20,6 +20,7 @@ extern void _exit(int);
 #include "con_ring.h"           /* the console RX ring the editor reads */
 #include "om.h"                 /* OM_TXT: om.c's capture */
 #include <test/support.h>
+#include "rtl837x_phy.h"     /* enum phy_type, decls */
 
 /* --- symbols the editor/parser reference (extern in the firmware headers) --- */
 __xdata uint8_t          con_rx_buf[CON_RX_SIZE];
@@ -69,6 +70,19 @@ void itoa(uint8_t v) {                       /* firmware prints a decimal number
     if (!v) { out_putc('0'); return; }
     while (v) { t[n++] = '0' + v % 10; v /= 10; }
     while (n) out_putc(t[--n]);
+}
+uint8_t get_phy_max_speed(enum phy_type phytype) {
+    switch(phytype) {
+		case RTL8224:
+		case RTL8221B:
+			return PHY_SPEED_2G5;
+			break;
+		case RTL8261BE:
+			return PHY_SPEED_10G;
+			break;
+	}
+
+	return PHY_SPEED_2G5;
 }
 
 /* ------------------------------ environment -------------------------------- */
