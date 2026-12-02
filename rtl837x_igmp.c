@@ -17,6 +17,7 @@
 #include "rtl837x_port.h"
 #include "rtl837x_stp.h"
 #include "rtl837x_trap.h"
+#include "rtl837x_rldp.h"
 #include "machine.h"
 #include "om_gen.h"
 
@@ -435,7 +436,7 @@ static void igmp_forward(void)
 	}
 	lag = port_lag_of(port);
 	pmask &= igmp_vmask & port_isolation_get(port) & ~(lag == PORT_LAG_NONE ? PORT_BIT(port) : port_lag_members_get(lag));
-	link = port_link_mask();
+	link = port_link_mask() & ~rldp_blocked;	/* loop detection's blocks, STP off */
 	for (i = 0; stp_enabled && i <= MACHINE_MAX_PORT; i++)
 		if (stp_port_state(i) != IGMP_STP_FORWARDING)
 			link &= ~PORT_BIT(i);
@@ -487,7 +488,9 @@ uint8_t igmp_packet_handler(void) __banked
 	igmp_vofs = TRAP_RX_BODY() - TRAP_RX_HDR_SIZE;
 	if (IGMP_V->ipv4_tag != HTONS(UIP_ETHTYPE_IP) || IGMP_V->protocol != IGMP_PROTO)
 		return 0;
-	if (!MACHINE_PORT_VALID(port) || (stp_enabled && stp_port_state(port) != IGMP_STP_FORWARDING)) {
+	/* nothing from a port STP or loop detection blocks (rldp_blocked: STP off) */
+	if (!MACHINE_PORT_VALID(port) || (stp_enabled && stp_port_state(port) != IGMP_STP_FORWARDING)
+	    || (rldp_blocked & PORT_BIT(port))) {
 		uip_len = 0;
 		return 1;
 	}

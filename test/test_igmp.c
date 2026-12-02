@@ -85,6 +85,7 @@ int8_t vlan_get(uint16_t vid)
 }
 
 bool stp_enabled;
+uint16_t rldp_blocked;		/* loop detection's blocked ports (rtl837x_rldp.c) */
 static uint8_t stp_state[16];
 uint8_t stp_port_state(uint8_t port) { return stp_state[port]; }
 
@@ -281,6 +282,18 @@ int main(int argc, char **argv)
 	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
 	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(8))), "STP: query not sent to a blocked port");
 	stp_enabled = false;
+
+	/* loop detection blocks a port with STP off: the CPU forwards nothing
+	 * through it, or a loop behind it carries IGMP round and round */
+	rldp_blocked = PORT_BIT(2);
+	build(2, grp, IGMP_V2_REPORT, grp);
+	tbl_writes = 0;
+	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "loop detection: nothing sent from a blocked port");
+	CHECK(tbl_writes == 0, "loop detection: nothing learned from a blocked port");
+	build(8, all_hosts, 0x11, none);
+	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
+	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(8))), "loop detection: query not sent to a blocked port");
+	rldp_blocked = 0;
 
 	lag_members[1] = PORT_BIT(2) | PORT_BIT(3);
 	build(2, grp, IGMP_V2_REPORT, grp);
