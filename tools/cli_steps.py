@@ -15,7 +15,7 @@ Prints each command's longest step per state over the limit (default
 import argparse, os, re, struct, sys
 
 # every object's get and the whole-tree dumps (doc/cli.md)
-OM_TOUR = ["get", "get sys", "get mgmt", "get port", "get vlan", "get lag", "get stp", "get state",
+OM_TOUR = ["get", "get sys", "get mgmt", "get port", "get vlan", "get lag", "get stp", "get state", "get -a state",
            "get state.port", "get state.stp", "get state.sched", "get state.l2", "get -s", "get -d",
            "diff", "help", "help -a"]
 

@@ -82,6 +82,9 @@ static __xdata uint8_t r_v1;		/* as given */
 __xdata uint16_t om_key;		/* a streamed object's instance (om.h) */
 __xdata uint8_t *__xdata om_arg;	/* do's text argument (om.h) */
 static __xdata uint8_t r_open;		/* K: instances left, + 1 (K 1, K- OM_PAGE); 0 every one */
+static __xdata uint8_t r_named;		/* the path names the object (not only a path above it) */
+static __xdata uint8_t r_page;		/* a console page of a stream: a hint at its end */
+static __xdata uint8_t c_all;		/* get -a: bulky objects too, and streams whole */
 static __xdata uint8_t r_land;		/* K: the instance found must be K */
 static __xdata uint8_t lv, lk, ln, la;	/* a level, its kind, count, arg */
 static __xdata uint8_t cur_e, cur_l, cur_f, cur_ok;	/* element, logical port, field, valid */
@@ -1068,6 +1071,35 @@ static uint8_t call(uint8_t fn)
 	return om_fns[fn](cur_e);
 }
 
+
+/* obx's path for a hint: "state." and its name, the last index left off,
+ * any other as N (state.l2, state.port.N.mib) */
+static void hint_path(void)
+{
+	print_string("state.");
+	for (np = obx.name; *np; np++) {
+		if (np[0] == '.' && np[1] == '#' && !np[2])
+			break;
+		write_char(*np == '#' ? 'N' : *np);
+	}
+}
+
+static uint8_t call(uint8_t fn);
+
+/* A console page of a stream has ended: if there is another instance, how
+ * to see it (at cv, where the next page would start) */
+static void page_hint(void)
+{
+	om_key = cv;
+	if (call(obx.get))
+		return;
+	print_string("more: get ");
+	hint_path();
+	write_char('.');
+	itoa_short(om_key);
+	print_string("-\n");
+}
+
 /* level 0's next index at or after cv that the path allows: 0 if none */
 static uint8_t step0(void)
 {
@@ -1079,8 +1111,11 @@ static uint8_t step0(void)
 	if (lk == IX_STREAM) {
 		if ((r_fix & RF_L0) && cv < r_v)
 			cv = r_v;
-		if (r_open && !--r_open)
+		if (r_open && !--r_open) {
+			if (r_page)
+				page_hint();
 			return 0;
+		}
 		om_key = cv;
 		if (call(obx.get) || (r_land && om_key != r_v))
 			return 0;
@@ -1292,10 +1327,14 @@ static uint8_t match(void)
 	lv = 0;
 	r_fix = 0;
 	r_open = r_land = 0;
+	r_named = 1;
 	while (nc()) {
 		if (at_end()) {
-			if (nc() == '.' || np == obx.name)
-				break;		/* a prefix: every instance */
+			if (nc() == '.' || np == obx.name) {	/* a prefix: every instance */
+				if (np[0] != '.' || np[1] != '#' || np[2])
+					r_named = 0;	/* more than its own last index left: a path above it */
+				break;
+			}
 			return 0;
 		}
 		if (nc() != '#') {
@@ -1470,6 +1509,21 @@ static uint8_t next_obj(void)
 					r_first = j_o;
 				if (!has_field())
 					continue;
+				r_page = 0;
+				if (!c_all && (obx.k[0] == IX_STREAM || (obx.flags & OM_BULKY))) {
+					if (!r_named) {		/* a path above it: a hint, not its lines */
+						hint_path();
+						print_string(": not shown, get ");
+						hint_path();
+						write_char('\n');
+						j_hit = JH_DONE;
+						continue;
+					}
+					if (obx.k[0] == IX_STREAM && !(r_fix & RF_L0) && !cmd_capture) {
+						r_open = OM_CON_PAGE + 1;	/* the console: a page */
+						r_page = 1;
+					}
+				}
 				j_hit |= JH_FIELD;
 				if (c_def) {
 					j_hit = JH_DONE;	/* -d: a path may have nothing off its default */
@@ -1846,6 +1900,7 @@ static void om_get(void)
 {
 	c_pw = 1;
 	c_cand = 0;
+	c_all = 0;
 	if (cmd_words_len > 1 && cmd_buffer[cmd_words_b[1]] == '-') {
 		v8 = cmd_buffer[cmd_words_b[1] + 1];
 		c_pw = 2;
@@ -1858,6 +1913,8 @@ static void om_get(void)
 		}
 		if (v8 == 'c')
 			c_cand = 1;
+		else if (v8 == 'a')
+			c_all = 1;
 		else if (v8 == 'd') {
 			if (in_window())
 				return;

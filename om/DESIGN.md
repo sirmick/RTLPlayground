@@ -188,7 +188,7 @@ err port.3.pvid: 0-4094
 
 | Verb | Does |
 |---|---|
-| `get [path]` | Print every field under `path`, config from **running**. No path: list the top-level objects. `get -c path`: from the candidate. `get -s path`: from saved (flash). `get -d path`: only fields that differ from the default (the form `save` writes). |
+| `get [path]` | Print every field under `path`, config from **running**. No path: list the top-level objects. `get -c path`: from the candidate. `get -s path`: from saved (flash). `get -d path`: only fields that differ from the default (the form `save` writes). `get -a path`: bulky objects too. A **bulky** object (a streamed one, or `bulky=True` in the schema: OM_BULKY; `state.l2`, `state.port.N.mib`) is left out of a get of a path above it, with a line `<path>: not shown, get <path>` instead; naming it prints it. On the console a streamed object named without an index prints OM_CON_PAGE (64) instances, then `more: get <path>.K-` if there are more; the web (cmd_capture) and `-a` print it whole. |
 | `set path value` | Change the candidate. Creates a keyed entry if needed (`set vlan.20.members 3-4`). Wildcards allowed (`set port.*.eee off`). Checks the value's type and range at once; cross-field checks wait for `apply`. |
 | `del path` | A field: back to its default in the candidate. A keyed entry: removed (`del vlan.20`). |
 | `diff [path]` | Candidate vs running, as `- path old` / `+ path new` lines. `diff -s`: running vs saved (what `save` would change). |

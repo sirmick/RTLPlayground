@@ -46,6 +46,7 @@
 #define OM_CFG		0
 #define OM_STATE	1
 #define OM_CHIPDEF	2	/* two element defaults: RTL8372, RTL8373 */
+#define OM_BULKY	4	/* a get of a path above it leaves it out (a hint instead), get -a not */
 
 /* om_obj.k[]: an index level's kind */
 #define IX_PORT		0	/* front-panel number; the element is the logical port */
@@ -101,6 +102,7 @@ extern __xdata uint8_t om_ix1;
 extern __xdata uint16_t om_key;
 extern __xdata uint8_t *__xdata om_arg;	/* do's text argument (action(arg="text")), 0: none */
 #define OM_PAGE	25	/* get <stream>.K-: at most this many instances from K on */
+#define OM_CON_PAGE	64	/* get <stream> on the console: a page, then a hint (get -a: all) */
 
 /*
  * A derive handler fills om_val with the value of field om_fid (stored

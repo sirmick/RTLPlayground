@@ -1254,7 +1254,19 @@ static void kinds(void)
 	expect("get port.1.mtu port.9.eee", "port.1.mtu 16383\nerr port.9.eee: not on this port\n");
 	expect("get port.1.mtu tlag.9", "port.1.mtu 16383\nerr tlag.9: 1-4\n");
 	{
-		const char *o = run("get state");
+		const char *o = run("get state");	/* the bulky objects: a hint each */
+		CHECK(!strncmp(o, "state.port.1.link ", 18) && strstr(o, "state.con.tx_free 2047\nstate.l2: not shown, get state.l2\n") &&
+		      strstr(o, "state.port.N.mib: not shown, get state.port.N.mib\nstate.sfp.1.present on\n") &&
+		      !strstr(o, "state.l2.16.") && !strstr(o, ".mib.54 ") &&
+		      status_ok(o) && !strcmp(o + t_strlen(o) - 3, "ok\n"), "get state: bulky objects as a hint, not their lines");
+		o = run("get state.port.9");
+		CHECK(strstr(o, "state.port.9.lag 0\nstate.port.N.mib: not shown, get state.port.N.mib\nok\n") != 0,
+		      "get state.port.N: its MIB as a hint");
+		o = run("get state.port.9.mib");
+		CHECK(strstr(o, "state.port.9.mib.54 34359738422\nok\n") != 0, "get state.port.N.mib: the counters");
+	}
+	{
+		const char *o = run("get -a state");
 		CHECK(!strncmp(o, "state.port.1.link ", 18) && strstr(o, "state.port.9.lag 0\nstate.cfg.pending ") &&
 		      strstr(o, "state.cfg.load.skip_id 0\nstate.cfg.boot_defaults \nstate.dbg.sds_modes 0x00001a2b\n") &&
 		      strstr(o, "state.dbg.igmp.port.9.cfg 0x40000008\nstate.health.hw_timeouts 2\n") &&
@@ -1266,7 +1278,7 @@ static void kinds(void)
 		      strstr(o, "state.loop.blocked 2\nstate.sys.version ") &&
 		      strstr(o, "state.sys.reset.states.8 B_STEP\nstate.loader.present on\nstate.sched.passes ") &&
 		      strstr(o, "state.sched.task.j.max_us 13\nstate.tsys.bridge ") &&
-		      status_ok(o) && !strcmp(o + t_strlen(o) - 3, "ok\n"), "get state: the whole state tree");
+		      status_ok(o) && !strcmp(o + t_strlen(o) - 3, "ok\n"), "get -a state: the whole state tree");
 	}
 }
 

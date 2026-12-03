@@ -21,7 +21,7 @@ err port.3.pvid: 0-4094
 
 | Verb | Does |
 |---|---|
-| `get [path]` | Every field under the path, from running (what the switch does now). No path: the top-level names. `get -c path`: from the candidate. `get -d [path]`: only what differs from the default. `get -s`: the saved config (flash), all of it. |
+| `get [path]` | Every field under the path, from running (what the switch does now). No path: the top-level names. `get -c path`: from the candidate. `get -d [path]`: only what differs from the default. `get -s`: the saved config (flash), all of it. `get -a path`: the bulky objects too (below). |
 | `set path value` | Changes the candidate. A wildcard index sets every instance: `set port.*.eee off`. `set path` alone empties a text field (`set sys.hostname`: derived again). The value's type and range are checked at once. |
 | `del path` | A field back to its default, in the candidate. |
 | `diff` | The candidate against running: `- path old` and `+ path new` lines. `diff -s`: running against saved (what `save` would write). |
@@ -36,6 +36,25 @@ A `set` changes nothing on the switch until `apply`, and nothing survives a
 restart until `save`. The prompt shows the state: `*>` while the candidate has
 changes (`state.cfg.pending` counts them), and `[confirm N]` while a window
 runs. There's one candidate, shared by the console and every web session.
+
+### Bulky objects
+
+Two state objects are large: the MAC table, `state.l2` (one entry per MAC the
+switch has learned, thousands on a busy network), and the hardware counters,
+`state.port.N.mib` (55 per port). A `get` of a path above one of them leaves
+it out and prints a hint instead, so `get state` stays a snapshot of a
+couple of seconds on the console:
+
+```
+state.l2: not shown, get state.l2
+state.port.N.mib: not shown, get state.port.N.mib
+```
+
+Name it to see it: `get state.l2`, `get state.port.3.mib`. On the serial
+console, `get state.l2` prints a page of 64 entries and then how to see the
+next (`more: get state.l2.K-`); over the web it prints them all. `get -a`
+takes everything as before: `get -a state`, and `get -a state.l2` whole on
+the console too.
 
 ## Values
 

@@ -167,16 +167,19 @@ class Obj:
     """An object: up to two index levels, each (kind, count, arg, C dimension).
     from0: count's index runs 0..count-1 (IDX), not 1..count. stream=n: a
     state object indexed 0..n-1 whose getter finds each instance (om.h
-    IX_STREAM). names: the web UI's names for the indexes (schema.js only)."""
+    IX_STREAM). names: the web UI's names for the indexes (schema.js only).
+    bulky: a get of a path above it leaves it out, with a hint (OM_BULKY;
+    a streamed object is one anyway); get -a doesn't."""
 
     def __init__(self, name, state, count=1, keyed=None, max=None, parent=None,
                  apply=None, check=None, get=None, derive=None, order=0, tip="",
-                 from0=False, stream=None, names=None):
+                 from0=False, stream=None, names=None, bulky=False):
         if not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*", name):
             raise SystemExit("bad object name %r" % name)
         self.state = state
         self.apply, self.check, self.get, self.derive = apply, check, get, derive
         self.order, self.tip, self.names = order, tip, names
+        self.bulky = bulky
         self.fields, self.entries = [], []
         self.id = 0
         self.sid = 0          # a state object's ID (sobj)
@@ -859,6 +862,8 @@ def gen(objs, outdir):
         flags = "OM_STATE" if o.state else "OM_CFG"
         if not o.state and o.chipdef:
             flags += " | OM_CHIPDEF"
+        if o.bulky:
+            flags += " | OM_BULKY"
         base = "0" if o.state else "offsetof(struct cfg, %s)" % o.member
         dflt = "0" if o.state else "(__code const uint8_t *)d_%s" % o.cname
         l0, l1 = lvl(o, 0), lvl(o, 1)
