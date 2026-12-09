@@ -34,6 +34,55 @@ static uint32_t lm_act;
  * deletes: table commands issued with its clear-entry flag (byte 1, 0x04) set */
 static int mock_found, deletes;
 static uint8_t tbl_data0[4];
+static int tbl_model;
+#define TBL_N 64
+static struct {
+	uint8_t used;
+	uint8_t key[4];	/* the group as TBL_DATA_IN_B has it: the low nibble of its first octet, then the other three */
+	uint16_t pm;	/* its ports: bits 1:0 from TBL_DATA_IN_B bits 31:30, bits 9:2 from TBL_DATA_IN_C bits 7:0 */
+} tbl[TBL_N];
+static int tbl_found;
+static int tbl_find(const uint8_t g[4])
+{
+	for (int i = 0; i < TBL_N; i++)
+		if (tbl[i].used && tbl[i].key[0] == (g[0] & 0x0f) && !memcmp(&tbl[i].key[1], &g[1], 3))
+			return i + 1;
+	return 0;
+}
+static int tbl_ports(const uint8_t g[4])
+{
+	int i = tbl_find(g);
+	return i ? tbl[i - 1].pm : -1;
+}
+static int tbl_count(void)
+{
+	int n = 0;
+	for (int i = 0; i < TBL_N; i++)
+		n += tbl[i].used;
+	return n;
+}
+static void tbl_op(void)
+{
+	int i = tbl_find(cap_b);
+
+	if (!(SFR_DATA_0 & TBL_WRITE)) {
+		tbl_found = i;
+	} else if (tbl_data0[1] & 0x04) {
+		i = ((int)SFR_DATA_24 << 8) | SFR_DATA_16;
+		if (i && i <= TBL_N)
+			tbl[i - 1].used = 0;
+	} else {
+		for (int j = 0; !i && j < TBL_N; j++)
+			if (!tbl[j].used)
+				i = j + 1;
+		if (!i)
+			return;
+		tbl[i - 1].used = 1;
+		tbl[i - 1].key[0] = cap_b[0] & 0x0f;
+		memcpy(&tbl[i - 1].key[1], &cap_b[1], 3);
+		tbl[i - 1].pm = (uint16_t)(cap_b[0] >> 6) | ((uint16_t)cap_c[3] << 2);
+	}
+}
 void reg_read_m(uint16_t reg)
 {
 	memset(sfr_data, 0, sizeof(sfr_data));
@@ -44,6 +93,15 @@ void reg_read_m(uint16_t reg)
 	}
 	if (mock_found && reg == RTL837x_L2_DATA_OUT_C)
 		sfr_data[3] = PORT_BIT(2) >> 2;
+	if (tbl_model && reg == RTL837x_TBL_DATA_0) {
+		memcpy(sfr_data, tbl_data0, 4);
+		sfr_data[2] = (sfr_data[2] & 0xc0) | (tbl_found ? 0x10 : 0);
+		sfr_data[3] = tbl_found;
+	}
+	if (tbl_model && tbl_found && reg == RTL837x_L2_DATA_OUT_B)
+		sfr_data[0] = (tbl[tbl_found - 1].pm & 3) << 6;
+	if (tbl_model && tbl_found && reg == RTL837x_L2_DATA_OUT_C)
+		sfr_data[3] = tbl[tbl_found - 1].pm >> 2;
 }
 void reg_write_m(uint16_t reg) { if (reg == RTL837x_TBL_DATA_0) memcpy(tbl_data0, sfr_data, 4); }
 void reg_write(uint16_t reg)
@@ -52,6 +110,8 @@ void reg_write(uint16_t reg)
 		tbl_writes++;
 		if (tbl_data0[1] & 0x04)
 			deletes++;
+		if (tbl_model)
+			tbl_op();
 	}
 	if (reg == RTL837X_IPV4_PORT_MC_LM_ACT)
 		lm_act = ((uint32_t)SFR_DATA_24 << 24) | ((uint32_t)SFR_DATA_16 << 16) | ((uint32_t)SFR_DATA_8 << 8) | SFR_DATA_0;
@@ -680,6 +740,86 @@ int main(int argc, char **argv)
 	igmp_second(); igmp_second(); igmp_second(); igmp_second();
 	CHECK(lm_act == LOOKUP_MISS_DROP_9, "router age: each query starts it again");
 	igmp_router_age = 255;
+
+#define REPORT(p, g) do { build(p, g, IGMP_V2_REPORT, g); igmp_packet_handler(); } while (0)
+#define LEAVE(p, g) do { build(p, g, IGMP_V2_LEAVE, g); igmp_packet_handler(); } while (0)
+	tbl_model = 1;
+	igmp_enable();
+	QUERY();
+	REPORT(2, grp); REPORT(3, grp);
+	for (int t = 1; t <= 511; t++) {
+		igmp_second();
+		if (!(t % 125)) {
+			QUERY();
+			if (t <= 250)
+				REPORT(3, grp);
+		}
+		if (t == 260)
+			CHECK(tbl_ports(grp) == (PORT_BIT(2) | PORT_BIT(3)), "table: a silent member is still in its group after 260 s");
+		if (t == 261)
+			CHECK(tbl_ports(grp) == PORT_BIT(3), "table: by 261 s it has left, the member that answers stays");
+		if (t == 510)
+			CHECK(tbl_ports(grp) == PORT_BIT(3), "table: the last member is there 260 s after its last report");
+	}
+	CHECK(tbl_ports(grp) == -1, "table: the last member gone, the entry is deleted");
+
+	igmp_enable();
+	QUERY();
+	for (int i = 1; i <= 33; i++) {
+		uint8_t g[4] = {239, 2, 0, i};
+		REPORT(2, g);
+	}
+	CHECK(tbl_count() == 33, "table: 33 groups learned");
+	for (int t = 1; t <= 522; t++) {
+		static const uint8_t g33[4] = {239, 2, 0, 33};
+
+		igmp_second();
+		if (!(t % 125))
+			QUERY();
+		if (t == 261) {
+			CHECK(tbl_count() == 1 && tbl_ports(g33) == PORT_BIT(2), "table: 32 silent groups aged out, the one past the 32 timers is kept");
+			REPORT(2, g33);
+		}
+		if (t == 521)
+			CHECK(tbl_count() == 1, "table: its next report got a timer that came free, a member 260 s later");
+	}
+	CHECK(tbl_count() == 0, "table: and it ages out");
+
+	igmp_enable();
+	QUERY();
+	REPORT(2, grp); REPORT(3, grp);
+	for (int t = 1; t <= 261; t++) {
+		igmp_second();
+		if (!(t % 125))
+			QUERY();
+		if (t == 10) {
+			LEAVE(2, grp);
+			CHECK(tbl_ports(grp) == PORT_BIT(3), "table: a leave takes its port out at once");
+		}
+		if (t == 260)
+			CHECK(tbl_ports(grp) == PORT_BIT(3), "table: the other member's timer runs on after the leave");
+	}
+	CHECK(tbl_ports(grp) == -1, "table: and ends 261 s after its own report");
+
+	igmp_enable();
+	build_tagged(8, 30, all_hosts, IGMP_QUERY, none); igmp_packet_handler();
+	REPORT(2, grp); REPORT(3, grp);
+	for (int t = 1; t <= 3601; t++) {
+		igmp_second();
+		if (!(t % 125)) {
+			build_tagged(8, 30, all_hosts, IGMP_QUERY, none); igmp_packet_handler();
+		}
+		if (t == 260)
+			CHECK(tbl_ports(grp) == (PORT_BIT(2) | PORT_BIT(3)), "table: queries in VLAN 30 only, both members after 260 s");
+		if (t == 261)
+			CHECK(tbl_ports(grp) == PORT_BIT(2), "table: the member on a port of VLAN 30 left, the one no query reaches stays");
+		if (t == 3600) {
+			CHECK(tbl_ports(grp) == PORT_BIT(2), "table: and is still there after an hour");
+			LEAVE(2, grp);
+			CHECK(tbl_ports(grp) == -1, "table: a leave removes a member no query reaches");
+		}
+	}
+	tbl_model = 0;
 
 	if (fails) {
 		printf("test_igmp: %d FAILED\n", fails);
